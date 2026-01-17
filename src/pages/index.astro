@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import logo from '../assets/kold-fire-bbq-logo.jpg';
+import smokerImage from '../assets/bbq-photos/smoker-01.webp';
 
 // Glob all gallery images with type safety
 const imageModules = import.meta.glob<{ default: ImageMetadata }>(
@@ -9,16 +10,30 @@ const imageModules = import.meta.glob<{ default: ImageMetadata }>(
   { eager: true }
 );
 
-// Filter out duplicates and validate
+// Available categories for filter UI (extracted from filename prefixes)
+const categories = ['All', 'Brisket', 'Ribs', 'Chicken', 'Turkey', 'Pork', 'Smoker'] as const;
+const validCategories = ['brisket', 'ribs', 'chicken', 'turkey', 'pork', 'smoker'];
+
+// Filter out duplicates, logo, and extract category from filename prefix
 const photos = Object.entries(imageModules)
-  .filter(([path]) => !path.includes(' 2.'))
+  .filter(([path]) => {
+    const filename = path.split('/').pop()?.toLowerCase() ?? '';
+    // Skip duplicates, logo, and non-categorized files
+    return !path.includes(' 2.') && !filename.includes('logo');
+  })
   .map(([path, module]) => {
     const filename = path.split('/').pop()?.replace(/\.webp$/, '') ?? 'bbq-photo';
+    // Extract category from filename prefix (e.g., "brisket-01" -> "brisket")
+    const prefix = filename.split('-')[0].toLowerCase();
+    const category = validCategories.includes(prefix) ? prefix : 'other';
     return {
       src: module.default,
       alt: `KOLD Fire BBQ - ${filename.replace(/[_-]/g, ' ')}`,
+      category,
+      filename,
     };
-  });
+  })
+  .filter(photo => photo.category !== 'other'); // Only show categorized photos
 
 if (photos.length === 0) {
   console.warn('No gallery photos found in src/assets/bbq-photos/');
@@ -38,53 +53,138 @@ if (photos.length === 0) {
 <body>
   <header>
     <Image src={logo} alt="KOLD Fire BBQ Logo" width={280} height={180} />
-    <p class="tagline">Ice • Fire</p>
   </header>
 
   <main>
     {photos.length === 0 ? (
       <p class="empty-state">Photos coming soon...</p>
     ) : (
-      <div class="gallery">
-        {photos.map((photo, index) => (
-          <a href={photo.src.src} class="glightbox" data-gallery="bbq">
-            <Image
-              src={photo.src}
-              alt={photo.alt}
-              width={400}
-              height={300}
-              loading={index < 6 ? 'eager' : 'lazy'}
-              class="gallery-img"
-            />
-          </a>
-        ))}
-      </div>
+      <>
+        <nav class="filter-nav" aria-label="Photo categories">
+          {categories.map((cat, i) => (
+            <button
+              type="button"
+              class={`filter-btn ${i === 0 ? 'active' : ''}`}
+              data-filter={cat.toLowerCase()}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+            >
+              {cat}
+            </button>
+          ))}
+        </nav>
+
+        <div class="gallery">
+          {photos.map((photo, index) => (
+            <a
+              href={photo.src.src}
+              class="glightbox gallery-item"
+              data-gallery="bbq"
+              data-category={photo.category}
+            >
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                width={400}
+                height={300}
+                loading={index < 6 ? 'eager' : 'lazy'}
+                class="gallery-img"
+              />
+            </a>
+          ))}
+        </div>
+      </>
     )}
   </main>
 
+  <section class="about-section">
+    <div class="about-content">
+      <div class="about-image">
+        <Image src={smokerImage} alt="KOLD Fire BBQ Smoker" width={500} height={400} />
+      </div>
+      <div class="about-text">
+        <h2>About KOLD Fire BBQ</h2>
+        <p>
+          KOLD Fire BBQ is a competition BBQ team bringing the heat since 2024.
+          We specialize in low-and-slow smoked brisket, ribs, pork, chicken, and turkey,
+          competing at KCBS and local events across the region.
+        </p>
+        <p>
+          Our passion is perfecting the craft of barbecue — from selecting quality cuts
+          to mastering smoke and fire. Follow our journey from backyard to competition.
+        </p>
+      </div>
+    </div>
+  </section>
+
   <footer>
-    <p>&copy; 2024-2026 KOLD Fire BBQ</p>
+    <div class="footer-content">
+      <div class="social-links">
+        <a href="https://instagram.com/koldfirebbq" aria-label="Instagram" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+          </svg>
+        </a>
+        <a href="https://facebook.com/koldfirebbq" aria-label="Facebook" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+          </svg>
+        </a>
+      </div>
+      <p class="copyright">&copy; 2024-2026 KOLD Fire BBQ. All rights reserved.</p>
+    </div>
   </footer>
 
   <script is:inline src="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js"></script>
   <script is:inline>
     let lightbox = null;
 
-    function initLightbox() {
+    function initLightbox(selector = '.glightbox') {
       // Clean up previous instance to prevent memory leaks
       if (lightbox) {
         lightbox.destroy();
       }
       lightbox = GLightbox({
-        selector: '.glightbox',
+        selector: selector,
         touchNavigation: true,
         loop: true,
         closeOnOutsideClick: true,
       });
     }
 
-    initLightbox();
-    document.addEventListener('astro:after-swap', initLightbox);
+    // Category filtering
+    function filterGallery(category) {
+      const galleryItems = document.querySelectorAll('.gallery-item');
+      const filterButtons = document.querySelectorAll('.filter-btn');
+
+      galleryItems.forEach(item => {
+        const itemCategory = item.dataset.category;
+        const show = category === 'all' || itemCategory === category;
+        item.style.display = show ? '' : 'none';
+      });
+
+      // Update button states
+      filterButtons.forEach(btn => {
+        const isActive = btn.dataset.filter === category;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+
+      // Reinitialize lightbox with visible items only
+      initLightbox('.glightbox:not([style*="display: none"])');
+    }
+
+    // Initialize on page load
+    function init() {
+      initLightbox();
+
+      // Add click listeners to filter buttons
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => filterGallery(btn.dataset.filter));
+      });
+    }
+
+    init();
+    document.addEventListener('astro:after-swap', init);
   </script>
 </body>
 </html>
@@ -115,18 +215,49 @@ if (photos.length === 0) {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   }
 
-  .tagline {
-    margin-top: 0.5rem;
-    color: #6B6B6B;
-    font-size: 1.1rem;
-    letter-spacing: 0.1em;
-  }
-
   main {
     flex: 1;
     padding: 0 1rem 2rem;
   }
 
+  /* Filter Navigation */
+  .filter-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1rem;
+    max-width: 1400px;
+    margin: 0 auto 1rem;
+  }
+
+  .filter-btn {
+    padding: 0.5rem 1rem;
+    border: 2px solid #C75B2A;
+    border-radius: 2rem;
+    background: transparent;
+    color: #2D2D2D;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .filter-btn:hover {
+    background: rgba(199, 91, 42, 0.1);
+  }
+
+  .filter-btn.active {
+    background: #C75B2A;
+    color: white;
+  }
+
+  .filter-btn:focus-visible {
+    outline: 3px solid #C75B2A;
+    outline-offset: 2px;
+  }
+
+  /* Gallery */
   .gallery {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -141,7 +272,7 @@ if (photos.length === 0) {
     overflow: hidden;
     border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   }
 
   .gallery a:hover {
@@ -166,14 +297,117 @@ if (photos.length === 0) {
     color: #6B6B6B;
   }
 
+  /* About Section */
+  .about-section {
+    background: #FAF8F5;
+    padding: 4rem 1rem;
+    border-top: 1px solid #e5e5e5;
+  }
+
+  .about-content {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    max-width: 1000px;
+    margin: 0 auto;
+    align-items: center;
+  }
+
+  .about-image img {
+    width: 100%;
+    max-width: 450px;
+    height: auto;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    margin: 0 auto;
+    display: block;
+  }
+
+  .about-text h2 {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+    color: #C75B2A;
+  }
+
+  .about-text p {
+    line-height: 1.8;
+    color: #4a4a4a;
+    margin-bottom: 1rem;
+    font-size: 1.1rem;
+  }
+
+  .about-text p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Footer */
   footer {
-    text-align: center;
+    background: #2D2D2D;
+    color: #FAF8F5;
+  }
+
+  .footer-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    max-width: 1400px;
+    margin: 0 auto;
     padding: 2rem 1rem;
-    color: #6B6B6B;
-    font-size: 0.9rem;
+    text-align: center;
+  }
+
+  .social-links {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  .social-links a {
+    color: #FAF8F5;
+    transition: color 0.2s ease;
+  }
+
+  .social-links a:hover {
+    color: #C75B2A;
+  }
+
+  .social-links a:focus-visible {
+    outline: 2px solid #C75B2A;
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  .copyright {
+    font-size: 0.85rem;
+    color: #888;
+  }
+
+  /* Responsive adjustments */
+  @media (min-width: 768px) {
+    .about-content {
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+    }
+
+    .about-image img {
+      margin: 0;
+    }
+
+    .about-text {
+      text-align: left;
+    }
   }
 
   @media (max-width: 640px) {
+    .filter-nav {
+      gap: 0.375rem;
+    }
+
+    .filter-btn {
+      padding: 0.375rem 0.75rem;
+      font-size: 0.8rem;
+    }
+
     .gallery {
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       gap: 0.5rem;
@@ -182,6 +416,20 @@ if (photos.length === 0) {
     header img {
       width: 150px;
       height: 150px;
+    }
+
+    .about-section {
+      padding: 2rem 1rem;
+    }
+
+    .about-text h2 {
+      font-size: 1.5rem;
+      text-align: center;
+    }
+
+    .about-text p {
+      font-size: 1rem;
+      text-align: center;
     }
   }
 </style>
