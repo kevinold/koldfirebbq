@@ -22,3 +22,13 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Original photos (keep only converted WebP)
+src/assets/bbq-photos/*.HEIC
+src/assets/bbq-photos/*.heic
+src/assets/bbq-photos/*.JPG
+src/assets/bbq-photos/*.jpg
+!src/assets/bbq-photos/*.webp
+
+# Plans (local only)
+plans/

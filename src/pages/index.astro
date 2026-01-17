@@ -1,11 +1,187 @@
 ---
-import Welcome from '../components/Welcome.astro';
-import Layout from '../layouts/Layout.astro';
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import logo from '../assets/kold-fire-bbq-logo.jpg';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+// Glob all gallery images with type safety
+const imageModules = import.meta.glob<{ default: ImageMetadata }>(
+  '/src/assets/bbq-photos/*.webp',
+  { eager: true }
+);
+
+// Filter out duplicates and validate
+const photos = Object.entries(imageModules)
+  .filter(([path]) => !path.includes(' 2.'))
+  .map(([path, module]) => {
+    const filename = path.split('/').pop()?.replace(/\.webp$/, '') ?? 'bbq-photo';
+    return {
+      src: module.default,
+      alt: `KOLD Fire BBQ - ${filename.replace(/[_-]/g, ' ')}`,
+    };
+  });
+
+if (photos.length === 0) {
+  console.warn('No gallery photos found in src/assets/bbq-photos/');
+}
 ---
 
-<Layout>
-	<Welcome />
-</Layout>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KOLD Fire BBQ | Competition BBQ Team</title>
+  <meta name="description" content="KOLD Fire BBQ competition team photo gallery. Ice and Fire since 2024.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css">
+</head>
+<body>
+  <header>
+    <Image src={logo} alt="KOLD Fire BBQ Logo" width={280} height={180} />
+    <p class="tagline">Ice • Fire</p>
+  </header>
+
+  <main>
+    {photos.length === 0 ? (
+      <p class="empty-state">Photos coming soon...</p>
+    ) : (
+      <div class="gallery">
+        {photos.map((photo, index) => (
+          <a href={photo.src.src} class="glightbox" data-gallery="bbq">
+            <Image
+              src={photo.src}
+              alt={photo.alt}
+              width={400}
+              height={300}
+              loading={index < 6 ? 'eager' : 'lazy'}
+              class="gallery-img"
+            />
+          </a>
+        ))}
+      </div>
+    )}
+  </main>
+
+  <footer>
+    <p>&copy; 2024-2026 KOLD Fire BBQ</p>
+  </footer>
+
+  <script is:inline src="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js"></script>
+  <script is:inline>
+    let lightbox = null;
+
+    function initLightbox() {
+      // Clean up previous instance to prevent memory leaks
+      if (lightbox) {
+        lightbox.destroy();
+      }
+      lightbox = GLightbox({
+        selector: '.glightbox',
+        touchNavigation: true,
+        loop: true,
+        closeOnOutsideClick: true,
+      });
+    }
+
+    initLightbox();
+    document.addEventListener('astro:after-swap', initLightbox);
+  </script>
+</body>
+</html>
+
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #FAF8F5;
+    color: #2D2D2D;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    text-align: center;
+    padding: 2rem 1rem;
+  }
+
+  header img {
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  .tagline {
+    margin-top: 0.5rem;
+    color: #6B6B6B;
+    font-size: 1.1rem;
+    letter-spacing: 0.1em;
+  }
+
+  main {
+    flex: 1;
+    padding: 0 1rem 2rem;
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .gallery a {
+    display: block;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .gallery a:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  }
+
+  .gallery a:focus-visible {
+    outline: 3px solid #C75B2A;
+    outline-offset: 2px;
+  }
+
+  .gallery-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 4rem 1rem;
+    color: #6B6B6B;
+  }
+
+  footer {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: #6B6B6B;
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 640px) {
+    .gallery {
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 0.5rem;
+    }
+
+    header img {
+      width: 150px;
+      height: 150px;
+    }
+  }
+</style>
